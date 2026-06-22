@@ -236,6 +236,38 @@ let flagMode = false;
 
 function pad(n) { return String(Math.min(n, 999)).padStart(3, '0'); }
 
+// 踩雷时播放贝多芬《命运》开篇动机：G-G-G-降E ｜ F-F-F-D
+let audioCtx = null;
+function playFateMotif() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime;
+    const G4 = 392.00, Eb4 = 311.13, F4 = 349.23, D4 = 293.66;
+    // [音高, 起始拍, 时值拍]，每拍 0.18 秒
+    const beat = 0.18;
+    const notes = [
+      [G4, 0, 1], [G4, 1, 1], [G4, 2, 1], [Eb4, 3, 5],   // 哒-哒-哒-当——
+      [F4, 9, 1], [F4, 10, 1], [F4, 11, 1], [D4, 12, 7]   // 哒-哒-哒-当————
+    ];
+    for (const [freq, start, dur] of notes) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      const st = t0 + start * beat;
+      const len = dur * beat;
+      gain.gain.setValueAtTime(0.0001, st);
+      gain.gain.exponentialRampToValueAtTime(0.4, st + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, st + len * 0.95);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(st);
+      osc.stop(st + len);
+    }
+  } catch (e) { /* 浏览器不支持则静音 */ }
+}
+
+
 function startTimer() {
   if (timerId) return;
   timerId = setInterval(() => {
@@ -377,6 +409,7 @@ function handleRightClick(r, c) {
 function loseGame() {
   gameOver = true;
   stopTimer();
+  playFateMotif();
   faceEl.textContent = '😵';
   msgEl.textContent = '💥 踩到雷了，游戏结束！';
   msgEl.style.color = '#c0392b';
